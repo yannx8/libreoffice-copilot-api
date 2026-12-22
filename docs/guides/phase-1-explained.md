@@ -25,7 +25,7 @@ Example: an editor calls `GET /api/v1/users`, which only an admin may do.
 | `request_log.py` | Request id and JSON log line |
 | `routers/` | HTTP only: route, status code, who may call it |
 | `services/` | The work itself: login, create user, write the audit event |
-| `seed.py` | Creates the four demo users |
+| `seed.py` | Creates the four demo users and registers the three templates |
 
 ## Questions you may be asked
 

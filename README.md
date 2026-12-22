@@ -12,6 +12,14 @@ The MVP works from end to end:
 
 [docs/progress.md](docs/progress.md) lists what is tested and what is left.
 
+## How a change is made
+
+1. The AI, LanguageTool or the user proposes a change. It is saved in the database and the document stays as it was.
+2. The owner or a reviewer approves or rejects it.
+3. The owner applies an approved change. LibreOffice edits a copy, the API checks that no other text moved, and the copy becomes the new version.
+
+The server enforces these steps, so calling the API without the website does not skip them.
+
 ## Requirements
 
 - Linux, Python 3.13 or newer, Node 22.12 or newer
@@ -48,7 +56,7 @@ The demo users are `admin@example.com`, `editor@example.com`, `reviewer@example.
 
 Keep `--no-access-log`. Uvicorn's own log prints query strings; the API writes a safer JSON line for each request.
 
-If `docker compose` is not available, see [docs/guides/setup.md](docs/guides/setup.md).
+[docs/guides/setup.md](docs/guides/setup.md) covers the daily start and stop commands, running without Docker Compose, and viewing the database in DBeaver.
 
 ## Commands
 
@@ -59,10 +67,25 @@ From `backend/`:
 | Run the tests | `.venv/bin/python -m pytest` |
 | Apply migrations | `.venv/bin/alembic upgrade head` |
 | Create a migration after editing `tables.py` | `.venv/bin/alembic revision --autogenerate -m "describe it"` |
-| Create the demo users | `.venv/bin/python -m app.seed` |
+| Create the demo users and templates | `.venv/bin/python -m app.seed` |
 
 From `frontend/`: `node --test src/` runs the tests and `npm run build` builds the site.
 
 The backend tests need PostgreSQL and LibreOffice. LM Studio and LanguageTool are simulated, so they can be off. They drop and recreate their own `copilot_test` database and never touch `copilot`.
 
-More documentation: [docs/README.md](docs/README.md).
+## Project structure
+
+| Folder | Contents |
+|---|---|
+| `backend/app/routers/` | The HTTP endpoints |
+| `backend/app/services/` | The rules: approval, versions, permissions |
+| `backend/app/adapters/` | Calls to LM Studio, LanguageTool and LibreOffice |
+| `backend/uno_worker/` | The script that drives LibreOffice, in its own process |
+| `backend/migrations/` | Database migrations |
+| `backend/tests/` | Backend tests |
+| `frontend/src/` | The React website |
+| `samples/` | Fictional files to import |
+
+## Documentation
+
+To understand the code, read [phase 1](docs/guides/phase-1-explained.md) (login, roles, database), then [phases 2 to 6](docs/guides/phases-2-to-6-explained.md) (approval, LibreOffice, AI, LanguageTool, website). Everything else is listed in [docs/README.md](docs/README.md).

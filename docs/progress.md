@@ -33,9 +33,10 @@ In the browser, the editor, reviewer, reader and administrator screens were chec
 
 ## Next
 
-1. Rehearse the five demos in the website, including an `rm -rf` prompt for D5.
-2. Phase 7: DOCX fidelity test, limits, a login rate limit.
-3. Phase 8: architecture and sequence diagrams, ERD, provider captures, short report, timed rehearsal of 8 to 12 minutes.
+1. Study the two guides in `guides/` and practise the questions in them.
+2. Rehearse the five demos in the website, including an `rm -rf` prompt for D5.
+3. Phase 7: DOCX fidelity test, limits, a login rate limit.
+4. Phase 8: architecture and sequence diagrams, ERD, provider captures, short report, timed rehearsal of 8 to 12 minutes.
 
 ## Known limits
 

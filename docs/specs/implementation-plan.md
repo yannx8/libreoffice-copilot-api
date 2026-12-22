@@ -31,7 +31,7 @@ FastAPI /api/v1 (8000, on the host)
       |-- PostgreSQL 17 ............ Docker Compose
       |-- LanguageTool adapter ----> LanguageTool :8081, Docker Compose
       |-- AI adapter --------------> LM Studio :11498
-      |-- UNO adapter --subprocess-> uno_worker.py --pipe--> headless soffice
+      |-- UNO adapter --subprocess-> worker.py --pipe--> headless soffice
       `-- workspace/ ............... document files, server-generated names only
 ```
 
@@ -58,8 +58,10 @@ libreoffice-copilot-api/
     migrations/   tests/
   frontend/src/   features/{auth,documents,editor,admin}/  components/  lib/
   samples/        fictional ODT, DOCX, ODS, ODP
-  docs/           architecture, sequences, erd, authorization-matrix, evidence/, report
+  docs/           progress.md  specs/  guides/  design/
 ```
+
+The report, its diagrams and the evidence pack come in phase 8.
 
 ## 4. Data model (§6)
 
@@ -88,9 +90,12 @@ The current version of a document is the one with the highest number, so `docume
 
 ```
 proposed --approve--> approved --apply--> applied
-   |                     `--document changed meanwhile--> stale (409)
-   `--reject--> rejected
+   |                     `--paragraph changed meanwhile--> stale (409)
+   |--reject--> rejected
+   `--new grammar check of the same paragraph--> stale
 ```
+
+Only undecided LanguageTool corrections become stale because of a new grammar check.
 
 ## 5. Endpoints
 
@@ -123,7 +128,7 @@ Added because the requirements cannot be met without them:
 | GET, PUT /documents/{id}/members | List members; give a reviewer or reader access by email |
 | GET /documents/{id}/audit | The owner's activity log for a document |
 | GET /templates | List the templates a document can start from |
-| GET /health | State of the database, and of each provider once its phase is built |
+| GET /health | State of the database, the AI and LanguageTool. 503 only when the database is down |
 | GET /users, POST /users | Admin only. §4 names four profiles, so someone must be able to create accounts |
 
 One error format everywhere: `{"error": {"code", "message", "requestId"}}`.
@@ -137,7 +142,9 @@ One error format everywhere: `{"error": {"code", "message", "requestId"}}`.
 | Approve or reject, comment | yes | yes | no | no | 404 |
 | Apply, restore, export | yes | no | no | no | 404 |
 | Manage members | yes | no | no | no | 404 |
-| Users, templates, model settings | no | no | no | yes | 403 |
+| Manage user accounts | no | no | no | yes | 403 |
+
+No route changes templates or model settings. `make_office_files.py` builds the templates and `app.seed` registers them. The model and tool addresses are in `.env`.
 
 Other users get 404, not 403, so the API does not reveal that a private document exists. A version counts as "final" once it has been exported.
 
@@ -156,7 +163,7 @@ Other users get 404, not 403, so the API does not reveal that a private document
 A model refusing is not a security control. These are:
 
 1. The model has no tools. Its output is text, parsed by Pydantic.
-2. The output can only be one of a fixed list of operations: replace paragraph, insert paragraph, apply style, insert heading, insert table, insert page number, find and replace. There is no operation for a path, command or macro.
+2. The output can only be one of six operations: `replace_text`, `find_replace`, `insert_paragraphs` (headings included), `insert_table`, `apply_style` and `insert_page_numbers`. There is no operation for a path, command or macro.
 3. A human approves before apply.
 4. Clearly hostile instructions are rejected before reaching the model, and logged.
 5. Files open with macros disabled, in a throwaway LibreOffice profile. Uploads containing macros are refused.
@@ -176,7 +183,7 @@ Each phase ends with something that runs. The change engine comes before the AI,
 | 4. LanguageTool | Start the container, adapter, proofread, individual accept or reject | **D3** passes live, outage test passes |
 | 5. LM Studio | Adapter, async suggest, schema, attack prompts | **D1 and D5** pass live |
 | 6. Client | Login, documents, paragraph picker, diff, history | Full §9 scenario done by mouse |
-| 7. Hardening | Formatting operations, Calc and Impress edits, DOCX fidelity, limits | Whole test suite green |
+| 7. Hardening | DOCX fidelity test, limits, login rate limit | Whole test suite green |
 | 8. Evidence | Diagrams, OpenAPI export, provider captures, report, demo script | Timed rehearsal lasts 8 to 12 minutes |
 
 ### Technical traps already found
