@@ -17,7 +17,7 @@ from .errors import (
     provider_handler,
     validation_handler,
 )
-from .request_log import limit_body, request_context
+from .request_log import limit_body, request_context, unhandled_error
 from .routers import auth, changes, documents, health, users, versions
 from .services import ai_service
 from .settings import get_settings
@@ -55,6 +55,7 @@ app.add_exception_handler(ProviderError, provider_handler)
 app.add_exception_handler(OfficeRefused, office_refused_handler)
 app.add_exception_handler(HTTPException, http_exception_handler)
 app.add_exception_handler(RequestValidationError, validation_handler)
+app.add_exception_handler(Exception, unhandled_error)
 
 api = APIRouter(prefix="/api/v1")
 for module in (health, auth, users, documents, versions, changes):

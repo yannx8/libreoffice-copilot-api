@@ -24,21 +24,25 @@ async def limit_body(request: Request, call_next: Callable[[Request], Awaitable[
     return await call_next(request)
 
 
+async def unhandled_error(request: Request, error: Exception) -> Response:
+    """Turn an unexpected error into the standard 500.
+
+    The type and the stack, without the message: a database error message can quote a whole row.
+    """
+    stack = "".join(traceback.format_tb(error.__traceback__))
+    logger.error("Unhandled %s, request %s\n%s", type(error).__name__, request.state.request_id, stack)
+    return error_response(request, 500, "INTERNAL_ERROR", "Unexpected error. Quote the request id to report it.")
+
+
 async def request_context(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
-    """Give each request an id, turn unexpected errors into the standard 500, and log one JSON line.
+    """Give each request an id and log one JSON line.
 
     Only the method, path, status and duration are logged: never headers, query strings or bodies,
     which is where tokens, passwords and document text travel.
     """
     request.state.request_id = uuid.uuid4().hex
     started = time.perf_counter()
-    try:
-        response = await call_next(request)
-    except Exception as error:
-        # The type and the stack, without the message: a database error message can quote a whole row.
-        stack = "".join(traceback.format_tb(error.__traceback__))
-        logger.error("Unhandled %s, request %s\n%s", type(error).__name__, request.state.request_id, stack)
-        response = error_response(request, 500, "INTERNAL_ERROR", "Unexpected error. Quote the request id to report it.")
+    response = await call_next(request)
     response.headers["X-Request-ID"] = request.state.request_id
     logger.info(
         json.dumps(
