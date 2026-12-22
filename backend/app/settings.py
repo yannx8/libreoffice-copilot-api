@@ -23,9 +23,9 @@ class Settings(BaseSettings):
     office_timeout_seconds: int = Field(default=60, ge=5, le=300)
 
     # Both providers run on this computer. Only the adapter in app/adapters/ai.py knows the difference.
-    ai_provider: Literal["ollama", "lmstudio"] = "ollama"
-    ai_url: str = "http://127.0.0.1:11434"
-    ai_model: str = "gemma4:e4b"
+    ai_provider: Literal["lmstudio", "ollama"] = "lmstudio"
+    ai_url: str = "http://127.0.0.1:11498"
+    ai_model: str = "google/gemma-4-e4b"
     ai_api_key: SecretStr = SecretStr("")
     ai_timeout_seconds: int = Field(default=180, ge=5, le=600)
     languagetool_url: str = "http://127.0.0.1:8081"

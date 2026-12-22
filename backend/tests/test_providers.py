@@ -31,10 +31,12 @@ def language_tool(*matches):
 
 def model(answer):
     def handle(request):
-        if request.url.path == "/api/version":
-            return httpx.Response(200, json={"version": "test"})
+        if request.url.path == "/v1/models":
+            return httpx.Response(200, json={"data": []})
+        assert request.url.path == "/api/v1/chat"
+        assert json.loads(request.content)["reasoning"] == "off"
         content = answer if isinstance(answer, str) else json.dumps(answer)
-        return httpx.Response(200, json={"message": {"role": "assistant", "content": content}})
+        return httpx.Response(200, json={"output": [{"type": "message", "content": f"```json\n{content}\n```"}]})
 
     return handle
 
@@ -112,7 +114,8 @@ def test_ai_proposal_leaves_the_document_unchanged(bench, conn, providers):
     assert work.texts() == before and len(work.get("/versions")) == 1
 
     sent = json.loads(providers["calls"][-1].content)
-    assert sent["stream"] is False and sent["format"]["type"] == "object" and "tools" not in sent
+    assert sent["store"] is False and "JSON schema" in sent["system_prompt"]
+    assert "tools" not in sent and "integrations" not in sent
     summaries = conn.execute(select(tool_calls.c.summary)).scalars().all()
     assert before[3] not in json.dumps(summaries)
 
@@ -134,18 +137,18 @@ def test_ai_agenda_is_inserted_with_headings(bench, providers):
     assert work.texts() == before[:4] + ["Agenda", "Budget"] + before[4:]
 
 
-def test_ai_works_through_lm_studio_too(bench, providers, monkeypatch):
-    monkeypatch.setattr(get_settings(), "ai_provider", "lmstudio")
+def test_ai_works_through_ollama_too(bench, providers, monkeypatch):
+    monkeypatch.setattr(get_settings(), "ai_provider", "ollama")
     work = bench()
 
     def handle(request):
-        if request.url.path == "/v1/models":
-            return httpx.Response(200, json={"data": []})
-        assert request.url.path == "/api/v1/chat"
-        assert json.loads(request.content)["reasoning"] == "off"
+        if request.url.path == "/api/version":
+            return httpx.Response(200, json={"version": "test"})
+        assert request.url.path == "/api/chat"
+        sent = json.loads(request.content)
+        assert sent["stream"] is False and sent["format"]["type"] == "object" and "tools" not in sent
         answer = {"refused": False, "explanation": "", "rewrites": [{"paragraph": 3, "text": "Better"}]}
-        content = f"```json\n{json.dumps(answer)}\n```"
-        return httpx.Response(200, json={"output": [{"type": "message", "content": content}]})
+        return httpx.Response(200, json={"message": {"role": "assistant", "content": json.dumps(answer)}})
 
     providers["handler"] = handle
     request = suggest(work)
@@ -160,7 +163,7 @@ def test_ai_failures_keep_the_document_and_manual_editing(bench, providers):
     assert suggest(work, 502)["error"]["code"] == "AI_CREDENTIALS_REJECTED"
 
     def slow(request):
-        if request.url.path == "/api/chat":
+        if request.url.path == "/api/v1/chat":
             raise httpx.ReadTimeout("slow")
         return httpx.Response(200, json={})
 

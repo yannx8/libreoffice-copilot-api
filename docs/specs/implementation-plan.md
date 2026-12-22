@@ -2,11 +2,13 @@
 
 Open-Source LibreOffice AI Copilot and Document Automation API
 Source: "17 Topics" booklet, Group 11 sheet, plus its common requirements and rubric. Section numbers (§) refer to that sheet.
-Status: approved for phases 0 and 1 on 2026-12-22. Later phases start one at a time.
+Status: phases 0 to 6 (the MVP) built on 2026-12-22. Phases 7 and 8 remain. See [../progress.md](../progress.md).
+
+The sheet names Ollama as the AI provider. The lecturer accepted LM Studio in its place on 2026-12-22, so this plan says LM Studio.
 
 ## 1. What is being asked, in one paragraph
 
-Build a REST API that owns office documents. A user imports a file, picks a paragraph, and asks for help. Ollama proposes a rewrite and LanguageTool proposes corrections. Nothing touches the file yet: each proposal is a database row the user can see as a diff. Only after a human approves does LibreOffice (through UNO) change that one paragraph, creating version 2. The user can export a PDF, look at history and roll back. Every step is logged.
+Build a REST API that owns office documents. A user imports a file, picks a paragraph, and asks for help. LM Studio proposes a rewrite and LanguageTool proposes corrections. Nothing touches the file yet: each proposal is a database row the user can see as a diff. Only after a human approves does LibreOffice (through UNO) change that one paragraph, creating version 2. The user can export a PDF, look at history and roll back. Every step is logged.
 
 The key rule is: **the AI proposes, the human decides, UNO applies.** Four of the five mandatory demos test that chain.
 
@@ -28,7 +30,7 @@ React client (5173)
 FastAPI /api/v1 (8000, on the host)
       |-- PostgreSQL 17 ............ Docker Compose
       |-- LanguageTool adapter ----> LanguageTool :8081, Docker Compose
-      |-- Ollama adapter ----------> Ollama :11434
+      |-- AI adapter --------------> LM Studio :11498
       |-- UNO adapter --subprocess-> uno_worker.py --pipe--> headless soffice
       `-- workspace/ ............... document files, server-generated names only
 ```
@@ -39,7 +41,7 @@ FastAPI /api/v1 (8000, on the host)
 | Alembic | §12 asks for migrations. The practical only had `schema.sql`. |
 | API and LibreOffice on the host | §9 says the host runs LibreOffice. Compose runs the database and providers. |
 | UNO in a separate short-lived process | A hung LibreOffice can be killed without taking down the API. It also lets the API use its own Python while the worker uses `/usr/bin/python3`, the one that has `uno`. |
-| AI requests are asynchronous (`202`, then poll) | Measured on this PC: 27 to 100 s per suggestion. |
+| AI requests are asynchronous (`202`, then poll) | Measured on this PC: about 20 to 50 s per suggestion. |
 
 ### Folder structure
 
@@ -48,13 +50,13 @@ libreoffice-copilot-api/
   compose.yaml   .env.example   README.md
   backend/
     app/
-      main.py  settings.py  db.py  errors.py  security.py
-      routers/    auth.py  documents.py  changes.py  versions.py
-      services/   document_service.py  change_service.py  permissions.py
-      adapters/   ollama.py  languagetool.py  uno_client.py
-      uno_worker/ worker.py  operations.py      (the only code importing uno)
+      main.py  settings.py  db.py  tables.py  schemas.py  errors.py  security.py
+      routers/    auth.py  users.py  documents.py  changes.py  versions.py  health.py
+      services/   document_service.py  change_service.py  ai_service.py  permissions.py ...
+      adapters/   provider.py  ai.py  languagetool.py  uno_client.py
+    uno_worker/   worker.py  operations.py      (the only code importing uno)
     migrations/   tests/
-  frontend/src/   features/{auth,documents,review}/  components/  lib/
+  frontend/src/   features/{auth,documents,editor,admin}/  components/  lib/
   samples/        fictional ODT, DOCX, ODS, ODP
   docs/           architecture, sequences, erd, authorization-matrix, evidence/, report
 ```
@@ -71,9 +73,9 @@ The nine entities from the sheet, plus one addition.
 | document_versions | document_id, number, file_key, sha256, created_by, restored_from_id, pdf_key |
 | templates | name, format, file_key, allowed_fields |
 | edit_requests | document_id, base_version_id, kind (`ai`, `proofread`, `manual`), instruction, selection, status, error_code |
-| ai_suggestions | edit_request_id, source, operation (JSON), original_text, original_hash, proposed_text, rationale, status, applied_version_id |
+| ai_suggestions | document_id, edit_request_id, source, operation (JSON), original_text, original_hash, proposed_text, rationale, status, applied_version_id |
 | review_decisions | suggestion_id, reviewer_id, decision, comment |
-| tool_calls | edit_request_id, tool, operation, status, attempts, duration_ms, sanitized summary |
+| tool_calls | edit_request_id (empty for calls outside a request, such as an import), tool, operation, status, attempts, duration_ms, sanitized summary |
 | audit_events | actor_id, action, document_id, detail, created_at |
 
 `document_members` is needed because reviewers and read-only users must see documents they do not own, and the sheet lists no table for that.
@@ -117,8 +119,10 @@ Added because the requirements cannot be met without them:
 | GET /documents/{id}/changes | Pending changes, paginated |
 | POST /documents/{id}/changes | Manual edit, the required fallback when AI is down |
 | GET /documents | Paginated list |
-| GET /documents/{id}/versions/{versionId}/file | Download the ODT or PDF |
-| PUT /documents/{id}/members/{userId} | Give a reviewer or reader access |
+| GET /documents/{id}/versions/{versionId}/file | Download the original or the PDF |
+| GET, PUT /documents/{id}/members | List members; give a reviewer or reader access by email |
+| GET /documents/{id}/audit | The owner's activity log for a document |
+| GET /templates | List the templates a document can start from |
 | GET /health | State of the database, and of each provider once its phase is built |
 | GET /users, POST /users | Admin only. §4 names four profiles, so someone must be able to create accounts |
 
@@ -139,9 +143,9 @@ Other users get 404, not 403, so the API does not reveal that a private document
 
 ## 6. The two integrations (§8)
 
-| | Ollama | LanguageTool |
+| | LM Studio | LanguageTool |
 |---|---|---|
-| Call | `POST /api/chat`, `stream: false`, `think: false`, JSON Schema in `format` | `POST /v2/check`, form data `text`, `language` |
+| Call | `POST /api/v1/chat`, `reasoning: off`, `store: false`, JSON Schema in the prompt, answer validated by the API | `POST /v2/check`, form data `text`, `language` |
 | We keep | proposed text, rationale, refused flag | offset, length, message, replacements, rule id |
 | Timeout | connect 2 s, read 180 s | connect 2 s, read 10 s |
 | Retry | connection errors only, 2 retries with backoff | connection errors and 5xx, 2 retries |
@@ -170,7 +174,7 @@ Each phase ends with something that runs. The change engine comes before the AI,
 | 2. Documents | UNO worker, import, template, content, versions | All four formats import, v1 stored, stranger gets 404 |
 | 3. Change engine | Manual change, decision, apply, restore, export | **D2 and D4** pass without any AI |
 | 4. LanguageTool | Start the container, adapter, proofread, individual accept or reject | **D3** passes live, outage test passes |
-| 5. Ollama | Adapter, async suggest, schema, attack prompts. Built with LM Studio, then run again with Ollama | **D1 and D5** pass live with LM Studio, then with Ollama |
+| 5. LM Studio | Adapter, async suggest, schema, attack prompts | **D1 and D5** pass live |
 | 6. Client | Login, documents, paragraph picker, diff, history | Full §9 scenario done by mouse |
 | 7. Hardening | Formatting operations, Calc and Impress edits, DOCX fidelity, limits | Whole test suite green |
 | 8. Evidence | Diagrams, OpenAPI export, provider captures, report, demo script | Timed rehearsal lasts 8 to 12 minutes |
@@ -191,7 +195,7 @@ Each phase ends with something that runs. The change engine comes before the AI,
 | Database and API architecture | 13 | 1, 2 |
 | REST API and OpenAPI contract | 18 | 1 to 5 |
 | Business logic and working MVP | 16 | 3, 6 |
-| Integration 1, Ollama | 12 | 5 |
+| Integration 1, LM Studio in place of Ollama | 12 | 5 |
 | Integration 2, LanguageTool | 12 | 4 |
 | Security, credentials and privacy | 9 | 1, 2, 5, 7 |
 | Provider tests, retries and fallback | 8 | 4, 5, 7 |
@@ -205,8 +209,8 @@ Each phase ends with something that runs. The change engine comes before the AI,
 | Python 3.14 and 3.13, uv, Node 26, Java 17, Bruno, Git | Ready |
 | Docker Engine, `postgres:17-alpine` image | Ready |
 | `docker compose` | **Broken.** Link to a removed file; plugin not installed |
-| Ollama 0.40.21 | **Incomplete.** Imports models but cannot run them: `llama-server` is missing. Reinstall postponed (decided 2026-12-22); needed before the live part of phase 5 and the final demo |
-| LanguageTool | Not installed. Docker image `erikvl87/languagetool:6.8`, about 450 MB |
+| LM Studio | Working. Server on port 11498, model `google/gemma-4-e4b` |
+| LanguageTool | Running in Docker, image `erikvl87/languagetool:6.8`, port 8081 |
 | RAM | 14 GB, 8 to 10 GB free. Enough for one model at a time |
 | GPU | Intel integrated only, so models run slowly |
 
@@ -214,18 +218,17 @@ Each phase ends with something that runs. The change engine comes before the AI,
 
 | Model | Rewrite | Attack prompt | Note |
 |---|---|---|---|
-| Gemma 4 E4B, Q4 | 100 s, 5.7 tokens/s | refused, 53 s | Most time went on hidden thinking; should drop with `think: false` |
+| Gemma 4 E4B, Q4 | 100 s, 5.7 tokens/s | refused, 53 s | Most time went on hidden thinking. With `reasoning: off` a suggestion took 19 s in the live demo |
 | Qwen3 8B, Q6 | 47 s, 2.7 tokens/s | refused, 27 s | Thinking was off |
 
-Start with Gemma 4 E4B, since it generates twice as fast, and measure again in Ollama. Do not use the "Uncensored" variant: it works against D5.
+The project uses Gemma 4 E4B, since it generates twice as fast. Do not use the "Uncensored" variant: it works against D5.
 
-Decided 2026-12-22: development uses LM Studio, which is already installed. Ollama is installed before the defence and the AI tests are run again with it. Evidence made with LM Studio must say "LM Studio".
-
-LM Studio cannot replace Ollama in the final version. The sheet names Ollama's `/api/chat` as mandatory. The same GGUF files import into Ollama without downloading them again.
+Evidence must say "LM Studio". `ai.py` can also call Ollama's `/api/chat` by changing three lines in `.env`, but that path has only been tested with simulated answers.
 
 ## 11. To confirm with the lecturer
 
 1. ~~Which topic is official.~~ Settled 2026-12-22: the LibreOffice AI Copilot.
-2. **"Invalid credentials" test (§12).** Ollama and LanguageTool have no login when run locally. Proposal: test it on our own API, plus a simulated 401 from each provider, labelled as mock.
+2. **"Invalid credentials" test (§12).** LM Studio and LanguageTool have no login when run locally with their default settings. Proposal: test it on our own API, plus a simulated 401 from each provider, labelled as mock.
 3. **"Minimal LibreOffice-compatible client" (§2).** Read here as a web client handling LibreOffice files, because §14 lists the LibreOffice sidebar as optional.
-4. Submission deadline. None was found in the course files.
+4. Written confirmation that LM Studio replaces Ollama, for the report.
+5. Submission deadline. None was found in the course files.

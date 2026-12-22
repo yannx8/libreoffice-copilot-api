@@ -16,8 +16,8 @@ _dev_url = make_url(get_settings().database_url.get_secret_value())
 _test_url = _dev_url.set(database=f"{_dev_url.database}_test")
 os.environ["DATABASE_URL"] = _test_url.render_as_string(hide_password=False)
 os.environ["WORKSPACE_DIR"] = tempfile.mkdtemp(prefix="copilot-tests-")
-os.environ["AI_PROVIDER"] = "ollama"
-os.environ["AI_URL"] = "http://127.0.0.1:11434"
+os.environ["AI_PROVIDER"] = "lmstudio"
+os.environ["AI_URL"] = "http://127.0.0.1:11498"
 os.environ["AI_API_KEY"] = ""
 get_settings.cache_clear()
 

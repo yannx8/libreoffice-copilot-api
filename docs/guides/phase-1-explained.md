@@ -53,7 +53,7 @@ Example: an editor calls `GET /api/v1/users`, which only an admin may do.
 - A change receives at most one decision.
 - A request has a completion time exactly when it is finished.
 
-The rule "never applied without approval" is not in the database. The apply service will enforce it in phase 3.
+The rule "never applied without approval" is not in the database. `change_service.py` enforces it: applying a change that is not approved returns `NOT_APPROVED`.
 
 ## Show it live
 
