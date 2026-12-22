@@ -1,12 +1,17 @@
-"""Create one fictional demo user per role and the document templates: python -m app.seed (safe to run again)."""
+"""Create one fictional demo user per role and the document templates: python -m app.seed.
 
+Running it again resets the demo passwords to DEMO_PASSWORD and changes nothing else.
+"""
+
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 
 from .db import engine
 from .errors import ApiProblem
-from .services import user_service
+from .security import hash_password
+from .services import audit_service, user_service
 from .settings import get_settings
-from .tables import ROLES, templates
+from .tables import ROLES, templates, users
 
 TEMPLATES = {
     "Formal letter": (
@@ -35,11 +40,19 @@ def main() -> None:
         with engine.connect() as conn:
             try:
                 user_service.create_user(conn, email=email, password=password, role=role, actor_id=None)
-                print(f"created {email}")
+                print(f"created         {email}")
             except ApiProblem as problem:
                 if problem.code != "EMAIL_TAKEN":
                     raise
-                print(f"exists  {email}")
+                user_id = conn.execute(
+                    update(users)
+                    .where(users.c.email == email)
+                    .values(password_hash=hash_password(password))
+                    .returning(users.c.id)
+                ).scalar_one()
+                audit_service.record(conn, "user.password_reset", actor_id=None, user_id=user_id)
+                conn.commit()
+                print(f"password reset  {email}")
     seed_templates()
     print(f"templates: {', '.join(TEMPLATES)}")
 

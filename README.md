@@ -52,7 +52,7 @@ npm run dev
 
 Open <http://127.0.0.1:5173>. The API documentation is at <http://127.0.0.1:8000/docs>. The `samples/` folder has fictional files to import.
 
-The demo users are `admin@example.com`, `editor@example.com`, `reviewer@example.com` and `reader@example.com`. They share the `DEMO_PASSWORD` from your `.env`.
+The demo users are `admin@example.com`, `editor@example.com`, `reviewer@example.com` and `reader@example.com`. They share the `DEMO_PASSWORD` from your `.env`. If you change it, run `.venv/bin/python -m app.seed` again from `backend/` to apply it.
 
 Keep `--no-access-log`. Uvicorn's own log prints query strings; the API writes a safer JSON line for each request.
 
@@ -67,7 +67,7 @@ From `backend/`:
 | Run the tests | `.venv/bin/python -m pytest` |
 | Apply migrations | `.venv/bin/alembic upgrade head` |
 | Create a migration after editing `tables.py` | `.venv/bin/alembic revision --autogenerate -m "describe it"` |
-| Create the demo users and templates | `.venv/bin/python -m app.seed` |
+| Create the demo users and templates, or reset the demo passwords | `.venv/bin/python -m app.seed` |
 
 From `frontend/`: `node --test src/` runs the tests and `npm run build` builds the site.
 

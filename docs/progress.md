@@ -27,7 +27,7 @@ The five demos ran against real LibreOffice, LanguageTool 6.8 and LM Studio (`go
 
 The live run did not include an `rm -rf` prompt. An automated test covers it and checks that the prompt never reaches the model.
 
-Automated tests: 58 backend and 3 frontend tests pass. The backend tests use real PostgreSQL and LibreOffice. In them, LM Studio and LanguageTool are simulated, including the "invalid credentials", "unavailable" and timeout cases.
+Automated tests: 59 backend and 3 frontend tests pass. The backend tests use real PostgreSQL and LibreOffice. In them, LM Studio and LanguageTool are simulated, including the "invalid credentials", "unavailable" and timeout cases.
 
 In the browser, the editor, reviewer, reader and administrator screens were checked on desktop and phone sizes, along with template creation, PDF export and restore. The sharing form and the "provider is down" message were not tried there.
 
