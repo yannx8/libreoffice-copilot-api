@@ -12,7 +12,7 @@ from . import audit_service
 
 def authenticate(conn: Connection, email: str, password: str) -> RowMapping:
     user = conn.execute(select(users).where(users.c.email == email)).mappings().one_or_none()
-    # ponytail: failures are audited but not rate limited; add a limiter before exposing this beyond localhost.
+    # FIXME: P2 failed logins are audited but not limited. Done when repeated failures get a 429 and a test proves it.
     if not verify_password(password, user["password_hash"] if user else None):
         audit_service.record(conn, "auth.login_failed", actor_id=user["id"] if user else None)
         conn.commit()

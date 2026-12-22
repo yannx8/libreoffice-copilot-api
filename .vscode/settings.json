@@ -1,0 +1,10 @@
+{
+  "todohighlight.include": [
+    "**/*.js",
+    "**/*.jsx",
+    "**/*.css",
+    "**/*.html",
+    "**/*.py",
+    "**/*.md"
+  ]
+}

@@ -9,6 +9,8 @@ from app.services import file_store
 from app.tables import document_versions, tool_calls
 
 
+# TODO: P1 add the ODT and DOCX fidelity test the brief requires. Done when styles, tables and images survive an edit.
+
 def test_nothing_changes_before_approval_and_only_the_target_changes_after(bench, conn):
     work = bench()
     before = work.texts()

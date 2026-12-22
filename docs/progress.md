@@ -33,10 +33,22 @@ In the browser, the editor, reviewer, reader and administrator screens were chec
 
 ## Next
 
-1. Study the two guides in `guides/` and practise the questions in them.
-2. Rehearse the five demos in the website, including an `rm -rf` prompt for D5.
-3. Phase 7: DOCX fidelity test, limits, a login rate limit.
-4. Phase 8: architecture and sequence diagrams, ERD, provider captures, short report, timed rehearsal of 8 to 12 minutes.
+Each task is a `TODO:` or `FIXME:` comment, so Todo+ lists it. Code tasks sit in the code they change; the others are below, in the source of this file. P1 is required by the brief or the demo, P2 improves the mark, P3 is optional. Delete the comment when the task is done.
+
+Order: diagrams, fidelity test, provider evidence, report, rehearsal, then P2 and P3.
+
+<!-- TODO: P1 draw the architecture diagram. Done when every arrow has a label and it is saved in docs/design. -->
+<!-- TODO: P1 draw two integration sequence diagrams, AI proposal and LanguageTool check. Done when each shows one failure. -->
+<!-- TODO: P1 draw the database diagram (ERD). Done when it matches the tables shown in DBeaver. -->
+<!-- TODO: P1 write the needs analysis: scope, use cases and actor matrix. Done when each role has its allowed actions. -->
+<!-- TODO: P1 collect provider evidence: cleaned requests and answers, real or simulated, licence and limits. -->
+<!-- TODO: P1 write the short report. Done when it links the diagrams, the evidence and the known limits. -->
+<!-- TODO: P1 send the five questions below to the lecturer. Done when the answers are written under them. -->
+<!-- TODO: P1 rehearse the five demos in the website, with an rm -rf prompt for D5. Done when it lasts 8 to 12 minutes. -->
+<!-- TODO: P1 study the two guides. Done when each question is answered aloud without looking. -->
+<!-- TODO: P2 see the "provider is down" message in the website. Done when LanguageTool is stopped and the page explains it. -->
+<!-- TODO: P3 install the Docker Compose plugin. Done when the workaround in guides/setup.md is no longer needed. -->
+<!-- TODO: P3 clear the httpx deprecation warning in the tests. Done when pytest prints no warning. -->
 
 ## Known limits
 

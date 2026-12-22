@@ -19,6 +19,7 @@ def _name() -> str:
     return "Ollama" if get_settings().ai_provider == "ollama" else "LM Studio"
 
 
+# TODO: P3 the Ollama path has only met simulated answers. Done when it is run once for real, or the report says it was not.
 def chat(system: str, user: str, schema: dict) -> tuple[str, int]:
     """Return the raw JSON text of the answer and the number of attempts. The caller validates it."""
     settings = get_settings()

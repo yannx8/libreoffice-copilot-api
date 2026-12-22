@@ -242,6 +242,7 @@ BlockIndexes = Annotated[list[BlockIndex], Field(min_length=1, max_length=20)]
 VersionNumber = Annotated[int, Field(ge=1, le=2**31 - 1, description="Version the user is looking at")]
 
 
+# TODO: P2 add request examples to SuggestRequest, ManualChange and DecisionIn. Done when /docs shows a body that works.
 class SuggestRequest(RequestModel):
     version_number: VersionNumber
     task: Task

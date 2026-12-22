@@ -248,6 +248,7 @@ def list_members(conn: Connection, document_id: int) -> Sequence[RowMapping]:
     )
 
 
+# TODO: P3 let the owner remove a person. Done when a DELETE members route exists, is audited and has a test.
 def set_member(conn: Connection, user: RowMapping, document: RowMapping, email: str, access: str) -> dict:
     member = conn.execute(select(users.c.id, users.c.role).where(users.c.email == email)).mappings().one_or_none()
     # The account's role is a ceiling: a read-only user cannot be made a reviewer.

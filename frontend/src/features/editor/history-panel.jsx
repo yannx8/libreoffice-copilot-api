@@ -23,6 +23,7 @@ export default function HistoryPanel({base, document, onNewVersion}) {
     await post(`${base}/export?version=${version.number}`);
     await versions.reload();
   });
+  // TODO: P3 ask for confirmation before restoring. Done when Cancel leaves the version list unchanged.
   const restore = (version) => run(`restore-${version.id}`, async () => {
     await post(`${base}/restore/${version.id}`);
     await onNewVersion();
